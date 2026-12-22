@@ -1,0 +1,15 @@
+# Any OpenAI-compatible endpoint: change base_url / models (Groq, OpenRouter, vLLM, LM Studio...).
+# Needs: uv sync --extra openai-like ; export OPENAI_API_KEY=...
+llm:
+  provider: openai_like
+  model: gpt-4o-mini
+  base_url: https://api.openai.com/v1
+  api_key_env: OPENAI_API_KEY
+  is_function_calling_model: true
+  extra: {}
+embedding:
+  provider: openai_like
+  model: text-embedding-3-small
+  base_url: https://api.openai.com/v1
+  api_key_env: OPENAI_API_KEY
+  max_input_tokens: 8191

@@ -1,0 +1,45 @@
+[project]
+name = "ragbot"
+version = "0.1.0"
+description = "Modular llama_index RAG agent chatbot"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "llama-index-core>=0.12",
+  "llama-index-readers-file",
+  "llama-index-vector-stores-chroma",
+  "chromadb",
+  "pydantic>=2",
+  "pydantic-settings>=2",
+  "pyyaml",
+  "python-dotenv",
+  "typer>=0.12",
+  "datasets>=2.19",
+]
+
+[project.optional-dependencies]
+ollama = ["llama-index-llms-ollama", "llama-index-embeddings-ollama"]
+openai-like = ["llama-index-llms-openai-like", "llama-index-embeddings-openai-like"]
+hf-api = ["llama-index-llms-huggingface-api", "llama-index-embeddings-huggingface-api"]
+hf-local = ["llama-index-llms-huggingface", "llama-index-embeddings-huggingface"]
+ui = ["chainlit"]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio"]
+
+[project.scripts]
+ragbot = "ragbot.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ragbot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning", "ignore:.*Pydantic.*:Warning"]

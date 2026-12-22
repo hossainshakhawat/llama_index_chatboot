@@ -1,0 +1,36 @@
+# Defaults. Profiles in config/profiles/ overlay this; RAGBOT__SECTION__KEY env vars override both.
+# Secrets are never written here: only the NAME of the env var (api_key_env / token_env).
+
+llm:
+  provider: ollama
+  model: llama3.2
+  base_url: http://localhost:11434
+  temperature: 0.1
+  is_function_calling_model: true
+
+embedding:
+  provider: ollama
+  model: nomic-embed-text
+  base_url: http://localhost:11434
+  batch_size: 32
+  max_input_tokens: 2048
+
+chunking:
+  chunk_size: 512      # tokens
+  chunk_overlap: 64
+
+store:
+  backend: chroma
+  persist_dir: ./storage/chroma
+  docstore_dir: ./storage/docstore
+  collection: default
+
+data_sources:
+  - {type: folder, name: sample, path: ./data/sample, recursive: true}
+
+retrieval:
+  top_k: 5
+
+agent:
+  mode: agent
+  type: auto

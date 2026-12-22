@@ -1,0 +1,4 @@
+# Needs: uv sync --extra hf-api ; export HF_TOKEN=...
+llm: {provider: huggingface_api, model: meta-llama/Llama-3.1-8B-Instruct, token_env: HF_TOKEN, is_function_calling_model: false}
+embedding: {provider: huggingface_api, model: BAAI/bge-small-en-v1.5, token_env: HF_TOKEN, max_input_tokens: 512}
+agent: {type: react}
