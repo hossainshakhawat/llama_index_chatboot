@@ -89,6 +89,19 @@ uv run ragbot ask "question" -c docs --json            # answer + sources + tool
 uv run ragbot chat -c docs                             # interactive, keeps conversation memory; 'exit' to quit
 ```
 
+### API: headless HTTP server
+```bash
+uv sync --extra api
+uv run ragbot api                                      # http://127.0.0.1:8001  (--host / --port / --reload)
+curl -X POST localhost:8001/ask -H 'Content-Type: application/json' \
+     -d '{"question": "How far is Mars from the Sun?", "collection": ["sample"]}'
+```
+`POST /ask` body: `question` (required), `collection` (list), `top_k`, `mode` (`agent`|`query`), `session_id`
+(reuse for conversation memory), `include_sources` (default true). Response: `{"answer", "sources": [{source,
+collection, score, text}], "mode", "session_id"}`. `GET /health` for liveness; interactive docs at `/docs`.
+Same profile/env config as the CLI.
+Code: [src/ragbot/api/server.py](src/ragbot/api/server.py).
+
 ### UI: browser chat
 ```bash
 uv sync --extra ui

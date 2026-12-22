@@ -12,3 +12,5 @@ chainlit.md
 uploads/
 .chainlit/
 
+.venv.nosync/
+.venv

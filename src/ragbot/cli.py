@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import json
 import logging
+import os
 from typing import Optional
 
 import typer
@@ -170,3 +171,28 @@ def ui(
     if watch:
         cmd.append("-w")
     raise typer.Exit(subprocess.call(cmd))
+
+
+@app.command()
+def api(
+    port: int = typer.Option(8001, "--port"),
+    host: str = typer.Option("127.0.0.1", "--host"),
+    reload: bool = typer.Option(False, "--reload", help="Auto-reload on code changes"),
+):
+    """Start the headless HTTP API (POST /ask; needs: uv sync --extra api)."""
+    try:
+        import uvicorn
+        import fastapi  # noqa: F401
+    except ImportError:
+        typer.secho("FastAPI/uvicorn not installed: run `uv sync --extra api`", fg="red", err=True)
+        raise typer.Exit(1)
+    lg = logging.getLogger("ragbot")
+    if not lg.handlers:
+        h = logging.StreamHandler()
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s", "%H:%M:%S"))
+        lg.addHandler(h)
+        lg.propagate = False
+    lg.setLevel(logging.INFO)
+    if _state.get("profile"):
+        os.environ["RAGBOT_PROFILE"] = _state["profile"]
+    uvicorn.run("ragbot.api.server:create_app", factory=True, host=host, port=port, reload=reload)
