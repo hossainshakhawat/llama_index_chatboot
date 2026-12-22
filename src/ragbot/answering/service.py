@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import threading
 from collections import OrderedDict
 from dataclasses import asdict, dataclass, field
 from typing import Any, AsyncIterator, Coroutine, Literal, Sequence
 
-from llama_index.core.agent.workflow import AgentStream, FunctionAgent, ReActAgent, ToolCall, ToolCallResult
+from llama_index.core.agent.workflow import AgentOutput, AgentStream, FunctionAgent, ReActAgent, ToolCall, ToolCallResult
 from llama_index.core.llms import LLM
 from llama_index.core.memory import ChatMemoryBuffer
 from llama_index.core.prompts import PromptTemplate
@@ -19,6 +20,8 @@ from ragbot.answering.prompts import DEFAULT_SYSTEM_PROMPT, NOT_FOUND, QUERY_MOD
 from ragbot.answering.tools import format_chunks, make_search_tool
 from ragbot.config import AgentConfig
 from ragbot.retriever import RetrievedChunk, RetrieverService
+
+log = logging.getLogger("ragbot.agent")
 
 Mode = Literal["agent", "query"]
 
@@ -127,6 +130,7 @@ class AnswerService:
     async def _stream_agent(self, question, session_id, collection, top_k) -> AsyncIterator[StreamEvent]:
         collector: list[RetrievedChunk] = []
         tool_calls: list[dict] = []
+        log.info("question=%r collection=%s", question, collection)
         agent = self._build_agent(collector, collection, top_k)
         # ReAct streams its raw "Thought/Action" text, which must not reach the user: emit only the final answer.
         live_tokens = not isinstance(agent, ReActAgent)
@@ -134,13 +138,20 @@ class AnswerService:
         async for ev in handler.stream_events():
             if isinstance(ev, AgentStream) and ev.delta and live_tokens:
                 yield StreamEvent("token", ev.delta)
+            elif isinstance(ev, AgentOutput):
+                # one per LLM step: for ReAct this holds the raw Thought/Action text
+                log.info("LLM step: %s | planned tool calls: %s", (ev.response.content or "").strip()[:1500],
+                         [(t.tool_name, t.tool_kwargs) for t in ev.tool_calls])
             elif isinstance(ev, ToolCall):
+                log.info("TOOL CALL %s %s", ev.tool_name, ev.tool_kwargs)
                 tool_calls.append({"name": ev.tool_name, "kwargs": ev.tool_kwargs})
                 yield StreamEvent("tool_call", ev.tool_name, {"kwargs": ev.tool_kwargs})
             elif isinstance(ev, ToolCallResult):
+                log.info("TOOL RESULT %s:\n%s", ev.tool_name, str(ev.tool_output)[:2000])
                 yield StreamEvent("tool_result", ev.tool_name, {"output": str(ev.tool_output)[:2000]})
         result = await handler
         text = (result.response.content or "").strip()
+        log.info("FINAL ANSWER: %s", text[:1500])
         if not live_tokens and text:
             yield StreamEvent("token", text)
         yield StreamEvent("done", answer=Answer(text, _dedupe(collector), tool_calls, "agent", session_id))

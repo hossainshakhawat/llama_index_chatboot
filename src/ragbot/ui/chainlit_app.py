@@ -6,6 +6,7 @@ Profile / config: RAGBOT_PROFILE and RAGBOT__* env vars, exactly like the CLI.
 
 from __future__ import annotations
 
+import logging
 import os
 from functools import lru_cache
 
@@ -13,6 +14,20 @@ import chainlit as cl
 from chainlit.input_widget import MultiSelect
 
 from ragbot.app import RagApp
+
+
+def _setup_logging() -> None:
+    # Agent trace (LLM steps, tool calls, tool results) -> terminal. RAGBOT_LOG_LEVEL=WARNING to silence.
+    lg = logging.getLogger("ragbot")
+    if not lg.handlers:
+        h = logging.StreamHandler()
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s", "%H:%M:%S"))
+        lg.addHandler(h)
+        lg.propagate = False
+    lg.setLevel(os.environ.get("RAGBOT_LOG_LEVEL", "INFO").upper())
+
+
+_setup_logging()
 
 
 @lru_cache(maxsize=1)

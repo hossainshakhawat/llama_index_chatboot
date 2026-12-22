@@ -16,14 +16,14 @@ embedding:
   max_input_tokens: 2048
 
 chunking:
-  chunk_size: 512      # tokens
-  chunk_overlap: 64
+  chunk_size: 200      # tokens
+  chunk_overlap: 50
 
 store:
   backend: chroma
   persist_dir: ./storage/chroma
   docstore_dir: ./storage/docstore
-  collection: default
+  collection: text-corpus
 
 data_sources:
   - {type: folder, name: sample, path: ./data/sample, recursive: true}
