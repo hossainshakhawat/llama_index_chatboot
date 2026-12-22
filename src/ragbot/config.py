@@ -115,6 +115,8 @@ class DataSourceConfig(BaseModel):
 class RetrievalConfig(_Model):
     top_k: int = 5
     similarity_cutoff: float | None = None
+    rerank: bool = False          # rerank candidates against the query with the LLM before returning top_k
+    rerank_fetch_k: int = 15      # candidates retrieved for reranking (>= top_k)
 
 
 class AgentConfig(_Model):

@@ -96,10 +96,13 @@ class AnswerService:
             return ReActAgent
         return FunctionAgent if self.llm.metadata.is_function_calling_model else ReActAgent
 
+    def _reranker_llm(self):
+        return self.llm if self.retriever.cfg.rerank else None
+
     def _build_agent(self, collector, collection, top_k):
         cls = self._agent_class()
         return cls(
-            tools=[make_search_tool(self.retriever, collector, collection, top_k)],
+            tools=[make_search_tool(self.retriever, collector, collection, top_k, self._reranker_llm())],
             llm=self.llm,
             system_prompt=self.cfg.system_prompt or DEFAULT_SYSTEM_PROMPT,
         )
