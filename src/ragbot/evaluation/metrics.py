@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import statistics
+import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -49,6 +50,8 @@ class _DocLevelRetriever(BaseRetriever):
             if did not in seen:
                 seen.add(did)
                 out.append(NodeWithScore(node=TextNode(text=c.text, id_=did), score=c.score))
+        log.debug("retriever: %r -> %d chunks -> %d unique docs %s", query_bundle.query_str[:100], len(chunks),
+                  len(out), [(n.node.node_id, round(n.score or 0, 3)) for n in out])
         return out
 
     async def _aretrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
@@ -59,6 +62,8 @@ class _DocLevelRetriever(BaseRetriever):
             if did not in seen:
                 seen.add(did)
                 out.append(NodeWithScore(node=TextNode(text=c.text, id_=did), score=c.score))
+        log.debug("retriever: %r -> %d chunks -> %d unique docs %s", query_bundle.query_str[:100], len(chunks),
+                  len(out), [(n.node.node_id, round(n.score or 0, 3)) for n in out])
         return out
 
 
@@ -111,34 +116,57 @@ async def evaluate(
     if "semantic_similarity" in metrics:
         evaluators["semantic_similarity"] = SemanticSimilarityEvaluator(embed_model=app.embed_model)
 
+    log.info("Evaluating %d samples | retrieval=%s (%s) response=%s (%s) top_k=%s collection=%s mode=%s concurrency=%s judge=%s",
+             len(samples), do_retrieval, ",".join(RETRIEVAL_METRICS), do_response, ",".join(evaluators), top_k,
+             collection, mode, concurrency, type(judge).__name__)
     sem = asyncio.Semaphore(max(1, concurrency))
+    total, done, t_start = len(samples), 0, time.perf_counter()
 
     async def one(s: EvalSample) -> SampleResult:
+        nonlocal done
         r = SampleResult(s.question, s.reference_answer, s.doc_id)
         async with sem:
+            t0 = time.perf_counter()
+            tag = f"[row {s.row}]"
+            log.info("%s START question=%r expected_doc_id=%s", tag, s.question[:200], s.doc_id)
             try:
+                if do_retrieval and s.doc_id is None:
+                    log.warning("%s retrieval skipped: sample has no expected doc id", tag)
                 if do_retrieval and s.doc_id is not None:
                     res = await retr_eval.aevaluate(s.question, expected_ids=[s.doc_id])
                     r.retrieved_doc_ids = list(res.retrieved_ids)
                     r.retrieval = {k: float(v.score) for k, v in res.metric_dict.items()}
+                    hit = s.doc_id in r.retrieved_doc_ids
+                    log.info("%s RETRIEVAL expected=%s retrieved=%s rank=%s metrics=%s", tag, s.doc_id,
+                             r.retrieved_doc_ids, r.retrieved_doc_ids.index(s.doc_id) + 1 if hit else "MISS",
+                             {k: round(v, 3) for k, v in r.retrieval.items()})
                 if do_response:
+                    log.info("%s ANSWERING (mode=%s)", tag, mode)
                     ans = await app.answerer.ask(s.question, collection=collection, top_k=top_k, mode=mode)
                     r.answer, r.contexts = ans.text, [c.text for c in ans.sources]
+                    log.info("%s ANSWER (%d chars, %d source chunks): %s", tag, len(r.answer), len(r.contexts), r.answer[:500])
+                    log.info("%s REFERENCE: %s", tag, s.reference_answer[:500])
                     for name, ev in evaluators.items():
                         r.response[name], fb = await _run_one(name, ev, s, r)
                         if fb:
                             r.feedback[name] = fb
+                        log.info("%s METRIC %s=%s | feedback: %s", tag, name, r.response[name], (fb or "")[:300])
             except Exception as e:  # keep going; report per-sample failure
-                log.exception("sample failed: %s", s.question)
+                log.exception("%s FAILED: %s", tag, s.question)
                 r.error = f"{type(e).__name__}: {e}"
+            done += 1
+            log.info("%s DONE in %.1fs (%d/%d completed, %.1fs elapsed)%s", tag, time.perf_counter() - t0, done, total,
+                     time.perf_counter() - t_start, f" ERROR={r.error}" if r.error else "")
         return r
 
     results = await asyncio.gather(*(one(s) for s in samples))
-    return {"summary": _summarise(results, do_retrieval, evaluators, correctness_threshold, len(samples)),
-            "samples": [asdict(r) for r in results]}
+    summary = _summarise(results, do_retrieval, evaluators, correctness_threshold, len(samples))
+    log.info("Evaluation finished in %.1fs: %s", time.perf_counter() - t_start, summary)
+    return {"summary": summary, "samples": [asdict(r) for r in results]}
 
 
 async def _run_one(name: str, ev, s: EvalSample, r: SampleResult) -> tuple[float | None, str]:
+    log.debug("[row %s] running %s evaluator", s.row, name)
     try:
         if name == "semantic_similarity":
             res = await ev.aevaluate(response=r.answer, reference=s.reference_answer)
@@ -146,6 +174,7 @@ async def _run_one(name: str, ev, s: EvalSample, r: SampleResult) -> tuple[float
             res = await ev.aevaluate(query=s.question, response=r.answer, reference=s.reference_answer)
         else:  # faithfulness / relevancy need retrieved context
             if not r.contexts:
+                log.warning("[row %s] %s skipped: no contexts retrieved", s.row, name)
                 return None, "no contexts retrieved"
             res = await ev.aevaluate(query=s.question, response=r.answer, contexts=r.contexts)
         score = res.score
@@ -153,7 +182,7 @@ async def _run_one(name: str, ev, s: EvalSample, r: SampleResult) -> tuple[float
             score = 1.0 if res.passing else 0.0
         return (None if score is None else float(score)), (res.feedback or "")
     except Exception as e:
-        log.warning("%s evaluator failed: %s", name, e)
+        log.warning("[row %s] %s evaluator failed: %s", s.row, name, e, exc_info=True)
         return None, f"evaluator error: {e}"
 
 

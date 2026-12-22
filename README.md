@@ -117,6 +117,30 @@ uv run ragbot collections            # name <tab> chunk count
 uv run ragbot reset docs             # delete a collection (vectors + docstore)
 ```
 
+### Evaluate: retrieval and response quality
+A separate module (`src/ragbot/evaluation/`) scores the agent with LlamaIndex evaluators. It only reads from the app; nothing in the main code is changed.
+
+Steps:
+1. **Ingest the corpus** the questions are about (`ragbot ingest`). To get retrieval metrics, ingest an HF dataset with `id_column` set, so each document keeps the id the eval set refers to. Without `id_column` the row index is the id.
+2. **Pick an eval dataset** on HuggingFace and note its question and answer column names (add `--id-field` for the column holding the relevant document's id).
+3. **Run it:**
+```bash
+uv run python -m ragbot.evaluation \
+  --dataset https://huggingface.co/datasets/org/name \
+  --question-field question --answer-field answer \
+  --id-field doc_id --limit 50 -p ollama_local -o eval_report.json
+```
+4. **Read the results:** a summary prints to the terminal; per-sample details (retrieved ids, answers, judge feedback) go to the JSON file.
+
+| Metric group | Metrics | Needs |
+|---|---|---|
+| Retrieval (`RetrieverEvaluator`) | hit_rate, mrr, precision, recall, ap, ndcg | ground-truth doc id per question |
+| Response (`--metrics`, comma list) | correctness (1-5 + pass rate), semantic_similarity, faithfulness, relevancy | reference answer; judge LLM |
+
+Useful options: `--subset/--split`, `--limit 0` (all rows), `--no-retrieval` / `--no-response`, `--metrics correctness,faithfulness`, `--judge-profile <profile>` (use a different LLM as judge; default is the app's LLM), `--mode agent|query`, `--top-k`, `--collection`, `--concurrency`, `--hf-token-env HF_TOKEN` (private datasets). Run `--help` for all.
+
+From Python: `from ragbot.evaluation import EvalDatasetConfig, load_eval_samples, evaluate`, then `await evaluate(app, samples)`.
+
 ### Global options
 ```bash
 uv run ragbot -p openai ask "question"     # -p/--profile: config/profiles/<name>.yaml (or env RAGBOT_PROFILE)

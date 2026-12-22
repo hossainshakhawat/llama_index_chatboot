@@ -15,6 +15,8 @@ from ragbot.config import ConfigError
 from ragbot.evaluation.dataset import EvalDatasetConfig, load_eval_samples
 from ragbot.evaluation.metrics import RESPONSE_METRICS, evaluate
 
+log = logging.getLogger("ragbot.eval.cli")
+
 app = typer.Typer(add_completion=False, help="Evaluate the RAG agent (retrieval + response) with LlamaIndex evaluators")
 
 
@@ -40,15 +42,22 @@ def run(
     hf_token_env: Optional[str] = typer.Option(None, help="Env var name holding an HF token (private datasets)"),
     verbose: bool = typer.Option(False, "--verbose", "-v"),
 ):
-    logging.basicConfig(level=logging.INFO if verbose else logging.WARNING)
+    # Eval progress logs (ragbot.eval*) are always shown at INFO; --verbose adds everything else (agent steps etc.)
+    logging.basicConfig(level=logging.INFO if verbose else logging.WARNING,
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s", datefmt="%H:%M:%S")
+    logging.getLogger("ragbot.eval").setLevel(logging.INFO)
     import os
 
     try:
+        log.info("Starting evaluation: dataset=%s profile=%s judge_profile=%s mode=%s top_k=%s collection=%s "
+                 "retrieval=%s response=%s metrics=%s concurrency=%s limit=%s",
+                 dataset, profile, judge_profile, mode, top_k, collection, retrieval, response, metrics, concurrency, limit)
         samples = load_eval_samples(EvalDatasetConfig(
             link=dataset, question_field=question_field, answer_field=answer_field, id_field=id_field,
             subset=subset, split=split, limit=limit or None,
             token=os.environ.get(hf_token_env) if hf_token_env else None,
         ))
+        log.info("Building app under test (profile=%s)", profile)
         rag = RagApp.from_config(profile=profile)
         judge = RagApp.from_config(profile=judge_profile).llm if judge_profile else None
         report = asyncio.run(evaluate(
@@ -59,6 +68,7 @@ def run(
     except ConfigError as e:
         typer.secho(f"Config error: {e}", fg="red", err=True)
         raise typer.Exit(2)
+    log.info("Writing per-sample report to %s", output)
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str))
     typer.echo(json.dumps(report["summary"], indent=2))
     typer.echo(f"Per-sample report: {output}")
