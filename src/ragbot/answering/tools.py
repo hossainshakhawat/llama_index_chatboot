@@ -29,7 +29,9 @@ async def rerank_chunks(llm: LLM, query: str, chunks: list[RetrievedChunk], top_
     """Reorder ``chunks`` by LLM-judged relevance to ``query`` and keep the best ``top_n``. On any reranker
     failure (e.g. unparsable LLM output) fall back to the original retrieval order."""
     if len(chunks) <= 1:
+        log.info("rerank skipped: only %d candidate(s)", len(chunks))
         return chunks[:top_n]
+    log.info("rerank start: %d candidates -> top %d | query=%r", len(chunks), top_n, query)
     by_id = {c.node_id: c for c in chunks}
     nodes = [NodeWithScore(node=TextNode(text=c.text, id_=c.node_id), score=c.score) for c in chunks]
     try:
@@ -43,7 +45,12 @@ async def rerank_chunks(llm: LLM, query: str, chunks: list[RetrievedChunk], top_
         c = by_id[n.node.node_id]
         c.score = n.score  # reranker relevance replaces the vector similarity
         out.append(c)
-    return out or chunks[:top_n]
+    if not out:
+        log.warning("rerank returned no nodes; keeping retrieval order")
+        return chunks[:top_n]
+    log.info("rerank done: kept %d of %d | before=%s | after=%s", len(out), len(chunks),
+             [c.node_id[:8] for c in chunks[:top_n]], [f"{c.node_id[:8]}:{c.score}" for c in out])
+    return out
 
 
 def make_search_tool(retriever: RetrieverService, collector: list[RetrievedChunk],
@@ -56,6 +63,7 @@ def make_search_tool(retriever: RetrieverService, collector: list[RetrievedChunk
 
     async def search_knowledge_base(query: str) -> str:
         if reranker_llm is None:
+            log.info("search (no rerank): query=%r", query)
             chunks = await retriever.aretrieve(query, top_k=top_k, collection=collection)
         else:
             k = top_k or retriever.cfg.top_k
