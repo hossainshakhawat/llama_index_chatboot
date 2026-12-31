@@ -1,0 +1,87 @@
+name: ci
+
+'on':
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_LINK_MODE: copy  # QL-01: NLTK refuses hard-linked tokenizer data.
+  PYTHON_DOTENV_DISABLED: '1'
+  HF_HUB_OFFLINE: '1'
+  ANONYMIZED_TELEMETRY: 'False'
+
+jobs:
+  test:
+    name: test (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.11']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install locked dependencies and coverage runner
+        run: |
+          uv sync --locked --python ${{ matrix.python }} --extra api --extra ollama --extra openai-like --extra hf-api
+          uv pip install coverage==7.10.7
+      - name: Unit tests and coverage
+        run: |
+          .venv/bin/python -m coverage run --source=ragbot -m pytest tests/unit -q -rxX
+          .venv/bin/python -m coverage report --precision=2 --fail-under=75
+
+  offline-netns:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --python 3.12 --extra api --extra ollama --extra openai-like --extra hf-api
+      - name: Run unprivileged with only loopback available
+        run: |
+          sudo unshare -n -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
+            env HOME="$HOME" bash -eo pipefail -c '
+              ip -j link show | jq -e "map(.ifname) == [\"lo\"]"
+              export PYTHON_DOTENV_DISABLED=1 HF_HUB_OFFLINE=1 ANONYMIZED_TELEMETRY=False
+              .venv/bin/python -m pytest tests/unit -q -rxX
+            '
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uvx ruff@0.14.10 check src tests
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build --python 3.12
+      - name: Report duplicate filenames without blocking packaging (QL-15)
+        shell: bash
+        run: |
+          tar -tzf dist/*.tar.gz | awk '/ 2\.py$/ {print "::warning::sdist: " $0}'
+          python3 -m zipfile -l dist/*.whl | awk '/ 2\.py / {print "::warning::wheel: " $0}'
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Scan tracked files without verifying credentials or printing values
+        shell: bash
+        run: |
+          # The literal variable name appears in the OpenAI profile and its test.
+          uvx --python 3.12 detect-secrets@1.5.0 scan --no-verify --exclude-files '^uv\.lock$' --exclude-secrets '^OPENAI_API_KEY$' |
+            jq -e '.results | if . == {} then true else error("Review secret scan: \(keys)") end'
