@@ -1,8 +1,6 @@
 import pytest
 
-from ragbot.app import RagApp
 from ragbot.config import ConfigError
-from ragbot.ingestion import Ingestor
 from ragbot.retriever import RetrieverService
 from ragbot.store import IncompatibleCollectionError
 

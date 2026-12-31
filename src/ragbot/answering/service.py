@@ -17,7 +17,7 @@ from llama_index.core.response_synthesizers import ResponseMode, get_response_sy
 from llama_index.core.schema import NodeWithScore, TextNode
 
 from ragbot.answering.prompts import DEFAULT_SYSTEM_PROMPT, NOT_FOUND, QUERY_MODE_TEMPLATE
-from ragbot.answering.tools import format_chunks, make_search_tool
+from ragbot.answering.tools import make_search_tool
 from ragbot.config import AgentConfig
 from ragbot.retriever import RetrievedChunk, RetrieverService
 
