@@ -1,3 +1,6 @@
+import importlib
+import importlib.util
+
 import pytest
 from llama_index.core.embeddings import MockEmbedding
 from llama_index.core.llms import MockLLM
@@ -7,13 +10,33 @@ from ragbot.models import build_embedding, build_llm
 from ragbot.models.base import MissingExtraError, register_embedding, register_llm
 
 
+def _need_extra(extra, *modules):
+    """Skip only when an optional package is absent; an import error inside an installed one propagates."""
+    for name in modules:
+        try:
+            present = importlib.util.find_spec(name) is not None
+        except ModuleNotFoundError:
+            present = False
+        if not present:
+            pytest.skip(f"needs the {extra} extra: uv sync --extra {extra}")
+        importlib.import_module(name)
+
+
+def test_need_extra_skips_only_when_the_package_is_absent(tmp_path, monkeypatch):
+    (tmp_path / "ragbot_absent_probe_broken.py").write_text("import ragbot_absent_probe_missing_dependency\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    with pytest.raises(pytest.skip.Exception):
+        _need_extra("x", "ragbot_absent_probe_not_installed")
+    with pytest.raises(ModuleNotFoundError, match="ragbot_absent_probe_missing_dependency"):
+        _need_extra("x", "ragbot_absent_probe_broken")
+
+
 def settings(**o):
     return load_settings(environ={}, overrides=o)
 
 
 def test_ollama_types():
-    pytest.importorskip("llama_index.llms.ollama", reason="needs the ollama extra: uv sync --extra ollama")
-    pytest.importorskip("llama_index.embeddings.ollama", reason="needs the ollama extra: uv sync --extra ollama")
+    _need_extra("ollama", "llama_index.llms.ollama", "llama_index.embeddings.ollama")
     from llama_index.embeddings.ollama import OllamaEmbedding
     from llama_index.llms.ollama import Ollama
 
@@ -23,15 +46,11 @@ def test_ollama_types():
 
 
 def _need_openai_like():
-    reason = "needs the openai-like extra: uv sync --extra openai-like"
-    pytest.importorskip("llama_index.llms.openai_like", reason=reason)
-    pytest.importorskip("llama_index.embeddings.openai_like", reason=reason)
+    _need_extra("openai-like", "llama_index.llms.openai_like", "llama_index.embeddings.openai_like")
 
 
 def _need_hf_api():
-    reason = "needs the hf-api extra: uv sync --extra hf-api"
-    pytest.importorskip("llama_index.llms.huggingface_api", reason=reason)
-    pytest.importorskip("llama_index.embeddings.huggingface_api", reason=reason)
+    _need_extra("hf-api", "llama_index.llms.huggingface_api", "llama_index.embeddings.huggingface_api")
 
 
 def test_openai_like_types_and_missing_key(monkeypatch):
@@ -84,6 +103,7 @@ def test_unknown_provider():
 
 
 def test_llm_and_embedding_independent_and_pluggable():
+    _need_extra("ollama", "llama_index.embeddings.ollama")
     register_llm("mock")(lambda cfg: MockLLM())
     register_embedding("mock")(lambda cfg: MockEmbedding(embed_dim=8))
     s = settings(llm={"provider": "mock", "model": "-"}, embedding={"provider": "ollama", "model": "nomic-embed-text"})
