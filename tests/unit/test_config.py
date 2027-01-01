@@ -9,6 +9,14 @@ def test_defaults_load():
     assert s.store.backend == "chroma"
 
 
+def test_process_environment_is_ignored_by_default_loading():
+    """load_settings() with no explicit environment reads os.environ; the suite must have cleared it."""
+    s = load_settings()
+    assert s.chunking.chunk_size == 200
+    assert s.chunking.chunk_overlap == 50
+    assert s.store.collection == "text-corpus"
+
+
 def test_profile_overlay():
     s = load_settings(profile="openai", environ={})
     assert s.llm.provider == "openai_like"
