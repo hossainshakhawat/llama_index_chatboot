@@ -100,6 +100,8 @@ curl -X POST localhost:8001/ask -H 'Content-Type: application/json' \
 (reuse for conversation memory), `include_sources` (default true). Response: `{"answer", "sources": [{source,
 collection, score, text}], "mode", "session_id"}`. `GET /health` for liveness; interactive docs at `/docs`.
 Same profile/env config as the CLI.
+The API has **no authentication**, including `/docs` and `/openapi.json`. Keep the default `127.0.0.1:8001` binding on a trusted machine. Do not expose it publicly. `/ask` accepts up to 65,536 body bytes and 4,096 question characters. Errors return `{"code":"..."}`: `body_too_large` (413), `invalid_request` (400/422), `configuration_error` (400) or `ask_failed` (500).
+
 Code: [src/ragbot/api/server.py](src/ragbot/api/server.py).
 
 ### UI: browser chat
