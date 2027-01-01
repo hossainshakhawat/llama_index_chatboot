@@ -66,3 +66,12 @@ def test_secret_never_printed(monkeypatch):
 def test_unknown_key_rejected():
     with pytest.raises(Exception):
         load_settings(environ={}, overrides={"chunking.bogus": 1})
+
+
+def test_data_source_options_hold_the_source_specific_keys():
+    from ragbot.config import DataSourceConfig
+
+    bare = DataSourceConfig.model_validate({"type": "folder", "name": "x"})
+    assert bare.options == {}
+    full = DataSourceConfig.model_validate({"type": "folder", "name": "x", "path": "./d", "recursive": False})
+    assert full.options == {"path": "./d", "recursive": False}

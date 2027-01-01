@@ -45,3 +45,17 @@ async def test_retrieval_metrics_end_to_end(fake_hf, settings, backend, embed, i
     assert rep["summary"]["retrieval"]["hit_rate"] == 1.0
     assert rep["summary"]["retrieval"]["mrr"] == 1.0
     assert rep["samples"][0]["retrieved_doc_ids"][0] == "a"
+
+
+def test_summary_correctness_pass_rate_counts_scores_at_or_above_threshold():
+    from ragbot.evaluation.metrics import SampleResult, _summarise
+
+    def result(score):
+        return SampleResult("q", "a", None, response={"correctness": score})
+
+    results = [result(5.0), result(4.0), result(3.0), result(None)]
+    out = _summarise(results, False, {"correctness": object()}, 4.0, len(results))
+    assert out["response"]["correctness_pass_rate"] == round(2 / 3, 4)
+    assert _summarise([result(None)], False, {"correctness": object()}, 4.0, 1)["response"][
+        "correctness_pass_rate"
+    ] is None

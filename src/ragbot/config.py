@@ -111,6 +111,11 @@ class DataSourceConfig(BaseModel):
     name: str
     collection: str | None = None
 
+    @property
+    def options(self) -> dict[str, Any]:
+        """Source-specific keys (path, link, split, ...); empty when there are none."""
+        return self.model_extra or {}
+
 
 class RetrievalConfig(_Model):
     top_k: int = 5

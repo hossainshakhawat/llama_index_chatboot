@@ -7,9 +7,10 @@ import logging
 import threading
 from collections import OrderedDict
 from dataclasses import asdict, dataclass, field
-from typing import Any, AsyncIterator, Coroutine, Literal, Sequence
+from typing import Any, AsyncIterator, Coroutine, Literal, Sequence, cast
 
 from llama_index.core.agent.workflow import AgentOutput, AgentStream, FunctionAgent, ReActAgent, ToolCall, ToolCallResult
+from llama_index.core.base.response.schema import AsyncStreamingResponse
 from llama_index.core.llms import LLM
 from llama_index.core.memory import ChatMemoryBuffer
 from llama_index.core.prompts import PromptTemplate
@@ -174,7 +175,7 @@ class AnswerService:
             llm=self.llm, response_mode=ResponseMode.COMPACT, streaming=True,
             text_qa_template=PromptTemplate(QUERY_MODE_TEMPLATE),
         )
-        resp = await synth.asynthesize(question, nodes)
+        resp = cast(AsyncStreamingResponse, await synth.asynthesize(question, nodes))  # streaming=True above
         parts: list[str] = []
         async for tok in resp.async_response_gen():
             parts.append(tok)

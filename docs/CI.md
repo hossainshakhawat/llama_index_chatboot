@@ -21,6 +21,13 @@ done
 # lint: default rules only, no rewrites.
 uvx ruff@0.14.10 check src tests
 
+# typecheck (3.11 and 3.12): mypy over src, configured in pyproject.toml, with the same dependencies as the tests.
+for py in 3.11 3.12; do
+  uv sync --locked --python "$py" --extra api --extra ollama --extra openai-like --extra hf-api
+  uv pip install mypy==2.5.0 types-PyYAML==6.0.12.20261230
+  .venv/bin/python -m mypy
+done
+
 # build: fail on build errors and on copy-suffixed names such as "server 2.py" in either archive.
 uv build --python 3.12
 listing=$({ tar -tzf dist/*.tar.gz; python3 -m zipfile -l dist/*.whl; })
@@ -46,8 +53,9 @@ sudo unshare -n -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
 
 ## Limits and follow-up
 
-- Coverage measures `ragbot` statements, with a 75% floor against a 76.89% baseline. No live inference, local HF weights or UI tests: these need services or optional dependencies. No mypy gate until the five existing type errors are resolved (QL-17).
+- Coverage measures `ragbot` statements, with a 75% floor against a 76.89% baseline. No live inference, local HF weights or UI tests: these need services or optional dependencies.
+- mypy checks `src` only (not tests). The `ui` extra is not installed in CI and `datasets` ships no type information, so both are listed under `[[tool.mypy.overrides]]` in `pyproject.toml` and code that calls them is not checked against them.
 
 ## Require checks (owner)
 
-After the first hosted run, open Settings → Rules → Rulesets. Create or edit an active branch ruleset targeting `main`, enable **Require status checks to pass**, and select `test (3.11)`, `test (3.12)`, `offline-netns`, `lint`, `build` and `secrets-scan` from GitHub Actions. Save the rule. The workflow alone does not block merges.
+After the first hosted run, open Settings → Rules → Rulesets. Create or edit an active branch ruleset targeting `main`, enable **Require status checks to pass**, and select `test (3.11)`, `test (3.12)`, `offline-netns`, `lint`, `typecheck (3.11)`, `typecheck (3.12)`, `build` and `secrets-scan` from GitHub Actions. Save the rule. The workflow alone does not block merges.

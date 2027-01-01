@@ -15,6 +15,9 @@ from ragbot.store import IncompatibleCollectionError
     ("https://huggingface.co/datasets/squad", ("squad", None, None)),
     ("https://huggingface.co/datasets/org/ds/viewer/sub/test", ("org/ds", "sub", "test")),
     ("https://huggingface.co/datasets/org/ds?config=c&split=validation", ("org/ds", "c", "validation")),
+    ("https://huggingface.co/datasets/org/ds?subset=s", ("org/ds", "s", None)),
+    ("https://huggingface.co/datasets/org/ds?config=&subset=s", ("org/ds", "s", None)),
+    ("https://huggingface.co/datasets/org/ds?config=c&subset=s", ("org/ds", "c", None)),
     ("https://huggingface.co/datasets/org/ds/tree/main", ("org/ds", None, None)),
 ])
 def test_parse_hf_link(link, expected):
