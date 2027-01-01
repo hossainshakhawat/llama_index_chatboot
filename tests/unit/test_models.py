@@ -85,12 +85,18 @@ def test_hf_api_types(monkeypatch):
     assert isinstance(build_embedding(s.embedding), HuggingFaceInferenceAPIEmbedding)
 
 
-def test_hf_local_without_extra_gives_clear_message():
+def test_hf_local_without_extra_gives_clear_message(monkeypatch):
+    real_import = importlib.import_module
+
+    def fake_import(name, *args, **kwargs):
+        if name.startswith("llama_index.embeddings.huggingface") and not name.endswith("_api"):
+            raise ModuleNotFoundError(f"No module named {name!r}")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(importlib, "import_module", fake_import)
     s = load_settings(profile="hf_local", environ={})
-    try:
+    with pytest.raises(MissingExtraError, match="uv sync --extra hf-local"):
         build_embedding(s.embedding)
-    except MissingExtraError as e:
-        assert "uv sync --extra hf-local" in str(e)
 
 
 def test_unknown_provider():
