@@ -46,7 +46,6 @@ sudo unshare -n -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
 
 ## Limits and follow-up
 
-- Three config tests still expect 512/64 instead of 200/50 (QL-14). Non-strict `xfail` reports assertion failures and unexpected passes; other exceptions fail. Remove the marks when defaults are reconciled. Run `.venv/bin/python -m pytest tests/unit/test_config.py --runxfail` to see the failures.
 - Coverage measures `ragbot` statements, with a 75% floor against a 76.89% baseline. The duplicate API test still runs twice. No live inference, local HF weights or UI tests: these need services or optional dependencies. No mypy gate until the five existing type errors are resolved (QL-17).
 
 ## Require checks (owner)
