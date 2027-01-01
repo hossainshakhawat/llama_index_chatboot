@@ -232,8 +232,8 @@ Same `provider`, `model`, `base_url`, `base_url_env`, `api_key_env`, `token_env`
 #### `chunking`
 | Key | Default | Possible values / example |
 |---|---|---|
-| `chunk_size` | `512` | tokens, `> 0`. Smaller = more precise hits, larger = more context per hit. Keep under `embedding.max_input_tokens`. |
-| `chunk_overlap` | `64` | tokens, `>= 0` and `< chunk_size` |
+| `chunk_size` | `200` | tokens, `> 0`. Smaller = more precise hits, larger = more context per hit. Keep under `embedding.max_input_tokens`. |
+| `chunk_overlap` | `50` | tokens, `>= 0` and `< chunk_size` |
 | `splitter` | `sentence` | only `sentence` |
 
 #### `store`
@@ -242,7 +242,7 @@ Same `provider`, `model`, `base_url`, `base_url_env`, `api_key_env`, `token_env`
 | `backend` | `chroma` | only `chroma` |
 | `persist_dir` | `./storage/chroma` | any writable path |
 | `docstore_dir` | `./storage/docstore` | any writable path |
-| `collection` | `default` | default collection name used when `-c` is not given |
+| `collection` | `text-corpus` | default collection name used when `-c` is not given |
 
 #### `retrieval`
 | Key | Default | Possible values / example |

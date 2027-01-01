@@ -79,12 +79,13 @@ def resolve_sources(settings: Settings, source: Any) -> list[DataSourceConfig]:
         if cfg.name == s:
             return [cfg]
     if is_hf_reference(s):
-        return [DataSourceConfig(type="hf_dataset", name=s.rstrip("/").split("/")[-1], link=s)]
+        return [DataSourceConfig.model_validate({"type": "hf_dataset", "name": s.rstrip("/").split("/")[-1], "link": s})]
     p = Path(s).expanduser()
     if p.exists():
-        return [DataSourceConfig(type="file" if p.is_file() else "folder", name=p.name, path=str(p))]
+        kind = "file" if p.is_file() else "folder"
+        return [DataSourceConfig.model_validate({"type": kind, "name": p.name, "path": str(p)})]
     if "/" in s and not s.startswith((".", "/", "~")) and s.count("/") == 1:  # bare HF repo id "org/name"
-        return [DataSourceConfig(type="hf_dataset", name=s.split("/")[-1], link=s)]
+        return [DataSourceConfig.model_validate({"type": "hf_dataset", "name": s.split("/")[-1], "link": s})]
     names = [c.name for c in settings.data_sources]
     raise ConfigError(f"Cannot resolve source {s!r}: not a configured name {names}, existing path, or HF link.")
 

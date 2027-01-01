@@ -1,6 +1,19 @@
+import os
+
 import pytest
 from llama_index.core.embeddings import BaseEmbedding
 
+# Variables the app reads from the environment; a caller may have any of them exported.
+_APP_ENV_NAMES = ("OPENAI_API_KEY", "OPENAI_BASE_URL", "HF_TOKEN")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_environment(monkeypatch):
+    """Every test starts without the caller's app settings, secrets or .env file."""
+    for name in list(os.environ):
+        if name.startswith("RAGBOT_") or name in _APP_ENV_NAMES:
+            monkeypatch.delenv(name)
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")  # do not load a developer's .env
 
 
 class KeywordEmbedding(BaseEmbedding):

@@ -21,10 +21,30 @@ done
 # lint: default rules only, no rewrites.
 uvx ruff@0.14.10 check src tests
 
-# build: warn about known copies (QL-15), but fail on build or archive errors.
+# typecheck (3.11 and 3.12): mypy over src, configured in pyproject.toml, with the same dependencies as the tests.
+for py in 3.11 3.12; do
+  uv sync --locked --python "$py" --group typecheck --extra api --extra ollama --extra openai-like --extra hf-api
+  .venv/bin/python -m mypy
+done
+
+# build: fail on build errors and on copy-suffixed Python files such as "server 2.py",
+# "server (1).py" or "server copy.py" among the member names of either archive.
 uv build --python 3.12
-tar -tzf dist/*.tar.gz | awk '/ 2\.py$/ {print "::warning::sdist: " $0}'
-python3 -m zipfile -l dist/*.whl | awk '/ 2\.py / {print "::warning::wheel: " $0}'
+python3 - <<'PY'
+import glob, re, sys, tarfile, zipfile
+names = []
+for path in glob.glob("dist/*.tar.gz"):
+    with tarfile.open(path) as archive:
+        names += archive.getnames()
+for path in glob.glob("dist/*.whl"):
+    with zipfile.ZipFile(path) as archive:
+        names += archive.namelist()
+stray = re.compile(r" (?:\d+|\(\d+\)|copy(?: \d+)?)\.py$")
+bad = sorted(n for n in names if stray.search(n.rsplit("/", 1)[-1]))
+if bad:
+    print("copy-suffixed Python files in the archives:", bad)
+    sys.exit(1)
+PY
 
 # secrets-scan: tracked snapshot, not history. Exclude lock hashes and the literal
 # environment variable name, not its value. Do not send candidates for verification.
@@ -46,9 +66,9 @@ sudo unshare -n -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
 
 ## Limits and follow-up
 
-- Three config tests still expect 512/64 instead of 200/50 (QL-14). Non-strict `xfail` reports assertion failures and unexpected passes; other exceptions fail. Remove the marks when defaults are reconciled. Run `.venv/bin/python -m pytest tests/unit/test_config.py --runxfail` to see the failures.
-- Coverage measures `ragbot` statements, with a 75% floor against a 76.89% baseline. The duplicate API test still runs twice. No live inference, local HF weights or UI tests: these need services or optional dependencies. No mypy gate until the five existing type errors are resolved (QL-17).
+- Coverage measures `ragbot` statements, with a 75% floor against a 76.89% baseline. No live inference, local HF weights or UI tests: these need services or optional dependencies.
+- mypy checks `src` only (not tests). The `ui` extra is not installed in CI and `datasets` ships no type information, so both are listed under `[[tool.mypy.overrides]]` in `pyproject.toml` and code that calls them is not checked against them.
 
 ## Require checks (owner)
 
-After the first hosted run, open Settings → Rules → Rulesets. Create or edit an active branch ruleset targeting `main`, enable **Require status checks to pass**, and select `test (3.11)`, `test (3.12)`, `offline-netns`, `lint`, `build` and `secrets-scan` from GitHub Actions. Save the rule. The workflow alone does not block merges.
+After the first hosted run, open Settings → Rules → Rulesets. Create or edit an active branch ruleset targeting `main`, enable **Require status checks to pass**, and select `test (3.11)`, `test (3.12)`, `offline-netns`, `lint`, `typecheck (3.11)`, `typecheck (3.12)`, `build` and `secrets-scan` from GitHub Actions. Save the rule. The workflow alone does not block merges.

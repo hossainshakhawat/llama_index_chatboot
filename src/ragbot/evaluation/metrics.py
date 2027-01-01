@@ -198,8 +198,10 @@ def _summarise(results: list[SampleResult], do_retrieval: bool, evaluators: dict
             vals = [r.response.get(name) for r in results if name in r.response]
             resp[name] = _mean(vals)
         if "correctness" in evaluators:
-            vals = [r.response.get("correctness") for r in results if r.response.get("correctness") is not None]
-            resp["correctness_pass_rate"] = round(sum(v >= threshold for v in vals) / len(vals), 4) if vals else None
+            scores = [v for v in (r.response.get("correctness") for r in results) if v is not None]
+            resp["correctness_pass_rate"] = (
+                round(sum(v >= threshold for v in scores) / len(scores), 4) if scores else None
+            )
             resp["correctness_scale"] = "1-5"
         out["response"] = resp
     return out

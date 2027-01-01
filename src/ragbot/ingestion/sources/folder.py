@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 
 from llama_index.core import Document, SimpleDirectoryReader
 
@@ -22,20 +22,20 @@ class FolderSource(SourceLoader):
     """Config keys: path, recursive (folder), required_exts, exclude."""
 
     def _reader(self) -> SimpleDirectoryReader:
-        path = self.cfg.model_extra.get("path")
+        path = self.cfg.options.get("path")
         if not path:
             raise ConfigError(f"data source {self.name!r}: 'path' is required")
         p = Path(path).expanduser()
         if not p.exists():
             raise ConfigError(f"data source {self.name!r}: path does not exist: {p}")
-        common = dict(filename_as_id=True, file_metadata=_stable_meta)
+        common: dict[str, Any] = dict(filename_as_id=True, file_metadata=_stable_meta)
         if p.is_file():
             return SimpleDirectoryReader(input_files=[str(p)], **common)
         return SimpleDirectoryReader(
             input_dir=str(p),
-            recursive=bool(self.cfg.model_extra.get("recursive", True)),
-            required_exts=self.cfg.model_extra.get("required_exts"),
-            exclude=self.cfg.model_extra.get("exclude"),
+            recursive=bool(self.cfg.options.get("recursive", True)),
+            required_exts=self.cfg.options.get("required_exts"),
+            exclude=self.cfg.options.get("exclude"),
             **common,
         )
 

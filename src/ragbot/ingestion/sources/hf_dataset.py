@@ -45,8 +45,15 @@ def parse_hf_link(link: str) -> ParsedLink:
     else:
         repo_id, tail = rest[0], rest[1:]
     q = parse_qs(u.query)
-    subset = (q.get("config") or q.get("subset") or [None])[0]
-    split = (q.get("split") or [None])[0]
+
+    def first(*keys: str) -> str | None:
+        for key in keys:
+            if q.get(key):
+                return q[key][0]
+        return None
+
+    subset = first("config", "subset")
+    split = first("split")
     if tail and tail[0] == "viewer":
         if len(tail) > 1:
             subset = subset or tail[1]
@@ -72,7 +79,7 @@ class HFDatasetSource(SourceLoader):
 
     def __init__(self, cfg: DataSourceConfig):
         super().__init__(cfg)
-        x = cfg.model_extra
+        x = cfg.options
         link = x.get("link") or x.get("repo_id")
         if not link:
             raise ConfigError(f"data source {cfg.name!r}: 'link' (or 'repo_id') is required")
@@ -131,7 +138,7 @@ class HFDatasetSource(SourceLoader):
         for c in columns:
             if c in skip:
                 continue
-            vals = [r.get(c) for r in sample if isinstance(r.get(c), str)]
+            vals = [v for r in sample if isinstance(v := r.get(c), str)]
             if not vals:
                 continue
             avg = sum(len(v) for v in vals) / len(vals)

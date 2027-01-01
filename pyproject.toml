@@ -27,6 +27,7 @@ api = ["fastapi", "uvicorn"]
 
 [dependency-groups]
 dev = ["pytest", "pytest-asyncio", "httpx"]
+typecheck = ["mypy==2.5.0", "types-PyYAML==6.0.12.20261230"]
 
 [project.scripts]
 ragbot = "ragbot.cli:app"
@@ -43,6 +44,17 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
+
+[tool.mypy]
+files = ["src"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+# Optional or untyped third-party packages; every other module is checked with its real types.
+[[tool.mypy.overrides]]
+module = ["chainlit", "chainlit.*", "datasets", "datasets.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

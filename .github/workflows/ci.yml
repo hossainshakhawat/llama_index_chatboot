@@ -62,17 +62,52 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uvx ruff@0.14.10 check src tests
 
+  typecheck:
+    name: typecheck (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.11']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install locked dependencies and the type checker (locked group)
+        run: uv sync --locked --python ${{ matrix.python }} --group typecheck --extra api --extra ollama --extra openai-like --extra hf-api
+      - run: .venv/bin/python -m mypy
+
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv build --python 3.12
-      - name: Report duplicate filenames without blocking packaging (QL-15)
+      - name: Fail on copy-suffixed Python files in the built archives
         shell: bash
         run: |
-          tar -tzf dist/*.tar.gz | awk '/ 2\.py$/ {print "::warning::sdist: " $0}'
-          python3 -m zipfile -l dist/*.whl | awk '/ 2\.py / {print "::warning::wheel: " $0}'
+          python3 - <<'PY'
+          import glob
+          import re
+          import sys
+          import tarfile
+          import zipfile
+
+          names = []
+          for path in glob.glob("dist/*.tar.gz"):
+              with tarfile.open(path) as archive:
+                  names += archive.getnames()
+          for path in glob.glob("dist/*.whl"):
+              with zipfile.ZipFile(path) as archive:
+                  names += archive.namelist()
+          # File-manager copies such as "server 2.py", "server (1).py" and "server copy.py".
+          stray = re.compile(r" (?:\d+|\(\d+\)|copy(?: \d+)?)\.py$")
+          bad = sorted(n for n in names if stray.search(n.rsplit("/", 1)[-1]))
+          print(f"checked {len(names)} archive members")
+          if bad:
+              print("::error::copy-suffixed Python files in the sdist or wheel: " + ", ".join(bad))
+              sys.exit(1)
+          PY
 
   secrets-scan:
     runs-on: ubuntu-latest

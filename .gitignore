@@ -10,7 +10,6 @@ data/*
 !.chainlit/config.toml
 chainlit.md
 uploads/
-.chainlit/
 
 .venv.nosync/
 .venv
