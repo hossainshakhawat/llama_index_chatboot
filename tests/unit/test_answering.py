@@ -59,6 +59,42 @@ async def test_private_content_requires_debug(retriever, caplog):
     assert "question-canary" in caplog.text and passage in caplog.text
 
 
+async def test_private_source_output(retriever, tmp_path):
+    from ragbot.answering.tools import format_chunks
+    from ragbot.retriever import RetrievedChunk
+
+    chunk = (await retriever.aretrieve("dog", top_k=1))[0]
+    assert chunk.source == "pets.txt"
+    assert str(tmp_path) not in json.dumps(chunk.metadata)
+    assert str(tmp_path) not in json.dumps(chunk.to_dict())
+    assert str(tmp_path) not in format_chunks([chunk])
+    assert RetrievedChunk("", None, {"origin": r"C:\private\notes.txt"}).source == "notes.txt"
+    assert RetrievedChunk("", None, {"origin": "hf://org/data#1"}).source == "hf://org/data#1"
+
+
+@pytest.mark.parametrize("mode", ["query", "agent"])
+async def test_only_copied_tags_are_removed(retriever, monkeypatch, mode, tmp_path):
+    expected = "GET /v1/orders [paid] (source: customer) [1]."
+    raw = expected[:-1] + "(source: pets.txt)."
+    if mode == "query":
+        raw = expected[:-1] + f"(source: {tmp_path / 'corpus' / 'pets.txt'})."
+
+    class Response:
+        async def asynthesize(self, *args):
+            return self
+
+        async def async_response_gen(self):
+            for char in raw:
+                yield char
+
+    monkeypatch.setattr("ragbot.answering.service.get_response_synthesizer", lambda **kw: Response())
+    service = svc(scripted(final=raw), retriever, mode=mode)
+    events = [e async for e in service.stream("dog", top_k=1)]
+    assert "".join(e.text for e in events if e.type == "token") == expected
+    assert events[-1].answer.text == expected
+    assert events[-1].answer.sources[0].source == "pets.txt"
+
+
 async def test_stream_events_order(retriever):
     evs = [e async for e in svc(scripted(), retriever).stream("q", top_k=1)]
     types = [e.type for e in evs]

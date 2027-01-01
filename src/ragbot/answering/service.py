@@ -68,6 +68,32 @@ class _BackgroundLoop:
         return asyncio.run_coroutine_threadsafe(coro, cls._loop).result()
 
 
+class _CitationFilter:
+    """Hold only an unfinished exact source tag across token boundaries."""
+
+    def __init__(self, sources: list[RetrievedChunk]):
+        self.sources = sources
+        self.pending = ""
+
+    def feed(self, token: str, *, final: bool = False) -> str:
+        text, self.pending = self.pending + token, ""
+        if "(" not in text:
+            return text
+        tags = {f"(source: {c.source or 'unknown'})" for c in self.sources}
+        tags.update(c._original_tag for c in self.sources)
+        for tag in tags:
+            text = text.replace(tag, "")
+        if not final and tags:
+            # Metadata is bounded at ingestion. Do not rescan the answer history.
+            start = text.find("(", max(0, len(text) - max(map(len, tags))))
+            while start != -1:
+                if any(tag.startswith(text[start:]) for tag in tags):
+                    text, self.pending = text[:start], text[start:]
+                    break
+                start = text.find("(", start + 1)
+        return text
+
+
 class AnswerService:
     def __init__(self, llm: LLM, retriever: RetrieverService, cfg: AgentConfig):
         self.llm, self.retriever, self.cfg = llm, retriever, cfg
@@ -139,9 +165,11 @@ class AnswerService:
         # ReAct streams its raw "Thought/Action" text, which must not reach the user: emit only the final answer.
         live_tokens = not isinstance(agent, ReActAgent)
         handler = agent.run(user_msg=question, memory=self._memory(session_id), max_iterations=self.cfg.max_iterations)
+        citations = _CitationFilter(collector)
         async for ev in handler.stream_events():
             if isinstance(ev, AgentStream) and ev.delta and live_tokens:
-                yield StreamEvent("token", ev.delta)
+                if clean := citations.feed(ev.delta):
+                    yield StreamEvent("token", clean)
             elif isinstance(ev, AgentOutput):
                 # one per LLM step: for ReAct this holds the raw Thought/Action text
                 log.debug("LLM step: %s | planned tool calls: %s", (ev.response.content or "").strip()[:1500],
@@ -154,7 +182,9 @@ class AnswerService:
                 log.debug("TOOL RESULT %s:\n%s", ev.tool_name, str(ev.tool_output)[:2000])
                 yield StreamEvent("tool_result", ev.tool_name, {"output": str(ev.tool_output)[:2000]})
         result = await handler
-        text = (result.response.content or "").strip()
+        if citations.pending:
+            yield StreamEvent("token", citations.feed("", final=True))
+        text = citations.feed(result.response.content or "", final=True).strip()
         log.debug("FINAL ANSWER: %s", text[:1500])
         if not live_tokens and text:
             yield StreamEvent("token", text)
@@ -177,9 +207,14 @@ class AnswerService:
         )
         resp = await synth.asynthesize(question, nodes)
         parts: list[str] = []
+        citations = _CitationFilter(chunks)
         async for tok in resp.async_response_gen():
-            parts.append(tok)
-            yield StreamEvent("token", tok)
+            if clean := citations.feed(tok):
+                parts.append(clean)
+                yield StreamEvent("token", clean)
+        if citations.pending:
+            parts.append(citations.pending)
+            yield StreamEvent("token", citations.pending)
         yield StreamEvent("done", answer=Answer("".join(parts).strip(), chunks, [], "query", session_id))
 
 

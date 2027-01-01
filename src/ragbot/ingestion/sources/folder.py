@@ -95,5 +95,5 @@ class FolderSource(SourceLoader):
 
     def describe(self) -> dict:
         r = self._reader()
-        files = [str(f) for f in r.input_files] if r else []
+        files = [Path(f).name for f in r.input_files] if r else []
         return {"type": self.cfg.type, "name": self.name, "files": len(files), "sample_files": files[:5]}

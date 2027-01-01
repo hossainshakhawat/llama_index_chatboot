@@ -16,7 +16,9 @@ def test_skip_external_links(settings, tmp_path, caplog):
     assert [doc.text for doc in loader.load()] == ["safe"]
     assert sorted(loader.notes["skipped_links"]) == ["link.txt", "other"]
     assert "outside source" in caplog.text
-    assert loader.describe()["files"] == 1
+    info = loader.describe()
+    assert info["files"] == 1
+    assert info["sample_files"] == ["good.txt"]
     (root / "good.txt").unlink()
     assert list(loader.load()) == []
     assert loader.describe()["files"] == 0
