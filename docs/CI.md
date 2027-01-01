@@ -28,10 +28,24 @@ for py in 3.11 3.12; do
   .venv/bin/python -m mypy
 done
 
-# build: fail on build errors and on copy-suffixed names such as "server 2.py" in either archive.
+# build: fail on build errors and on copy-suffixed Python files such as "server 2.py",
+# "server (1).py" or "server copy.py" among the member names of either archive.
 uv build --python 3.12
-listing=$({ tar -tzf dist/*.tar.gz; python3 -m zipfile -l dist/*.whl; })
-if grep -E ' [0-9]+\.[A-Za-z]+( |$)' <<<"$listing"; then echo "stray copies in archive"; false; fi
+python3 - <<'PY'
+import glob, re, sys, tarfile, zipfile
+names = []
+for path in glob.glob("dist/*.tar.gz"):
+    with tarfile.open(path) as archive:
+        names += archive.getnames()
+for path in glob.glob("dist/*.whl"):
+    with zipfile.ZipFile(path) as archive:
+        names += archive.namelist()
+stray = re.compile(r" (?:\d+|\(\d+\)|copy(?: \d+)?)\.py$")
+bad = sorted(n for n in names if stray.search(n.rsplit("/", 1)[-1]))
+if bad:
+    print("copy-suffixed Python files in the archives:", bad)
+    sys.exit(1)
+PY
 
 # secrets-scan: tracked snapshot, not history. Exclude lock hashes and the literal
 # environment variable name, not its value. Do not send candidates for verification.
