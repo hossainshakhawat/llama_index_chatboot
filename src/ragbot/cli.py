@@ -192,7 +192,7 @@ def api(
         h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s", "%H:%M:%S"))
         lg.addHandler(h)
         lg.propagate = False
-    lg.setLevel(logging.INFO)
+    lg.setLevel(logging.DEBUG if os.getenv("RAGBOT_LOG_LEVEL", "").upper() == "DEBUG" else logging.INFO)
     if _state.get("profile"):
         os.environ["RAGBOT_PROFILE"] = _state["profile"]
     uvicorn.run("ragbot.api.server:create_app", factory=True, host=host, port=port, reload=reload)

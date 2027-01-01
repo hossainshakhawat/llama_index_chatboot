@@ -45,6 +45,20 @@ async def test_agent_calls_tool_and_fills_sources(retriever):
     json.dumps(ans.to_dict())
 
 
+async def test_private_content_requires_debug(retriever, caplog):
+    service = svc(scripted("dog search-canary", "answer-canary"), retriever)
+    with caplog.at_level("INFO"):
+        answer = await service.ask("question-canary", top_k=1)
+    passage = "the dog and the cat play"
+    assert passage in answer.sources[0].text
+    assert "question_chars=" in caplog.text
+    for marker in ("question-canary", "search-canary", passage, "answer-canary"):
+        assert marker not in caplog.text
+    with caplog.at_level("DEBUG", logger="ragbot.agent"):
+        await service.ask("question-canary", top_k=1)
+    assert "question-canary" in caplog.text and passage in caplog.text
+
+
 async def test_stream_events_order(retriever):
     evs = [e async for e in svc(scripted(), retriever).stream("q", top_k=1)]
     types = [e.type for e in evs]
