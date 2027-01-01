@@ -214,7 +214,7 @@ def load_settings(
     environ: dict[str, str] | None = None,
 ) -> Settings:
     """Build Settings. Precedence (low -> high): default.yaml, profile, env, overrides."""
-    load_dotenv(override=False)
+    load_dotenv(Path.cwd() / ".env", override=False)
     env = dict(os.environ if environ is None else environ)
     cdir = Path(config_dir) if config_dir else project_config_dir()
 

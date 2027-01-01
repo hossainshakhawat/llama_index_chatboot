@@ -169,7 +169,7 @@ Lowest to highest priority, later layers override earlier ones (dicts are merged
 
 1. [config/default.yaml](config/default.yaml): the base for everything
 2. `config/profiles/<profile>.yaml`: chosen with `-p <name>` or `RAGBOT_PROFILE=<name>`
-3. `RAGBOT__SECTION__KEY` environment variables (also read from `.env`)
+3. `RAGBOT__SECTION__KEY` environment variables (also read from `.env` in the working directory only; exported values take precedence)
 4. Explicit overrides: CLI flags (`--chunk-size`, `-c`, `-k`, `-m`) or `RagApp.from_config(...)` arguments
 
 Unknown keys are rejected (typos fail loudly). The config folder is `./config` in the current directory, or set
