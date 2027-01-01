@@ -21,6 +21,16 @@ class RetrievedChunk:
     node_id: str = ""
     collection: str = ""
 
+    def __post_init__(self) -> None:
+        # Change the returned copy only: persisted paths still identify documents.
+        # Keep the old tag for exact matching only, outside serialized fields.
+        self._original_tag = f"(source: {self.source or 'unknown'})"
+        self.metadata = self.metadata.copy()
+        for key in ("origin", "file_path", "file_name", "source_name"):
+            value = self.metadata.get(key)
+            if isinstance(value, str) and not value.startswith(("hf://", "https://", "http://")):
+                self.metadata[key] = value.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+
     @property
     def source(self) -> str:
         m = self.metadata

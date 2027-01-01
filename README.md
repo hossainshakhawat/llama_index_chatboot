@@ -100,6 +100,10 @@ curl -X POST localhost:8001/ask -H 'Content-Type: application/json' \
 (reuse for conversation memory), `include_sources` (default true). Response: `{"answer", "sources": [{source,
 collection, score, text}], "mode", "session_id"}`. `GET /health` for liveness; interactive docs at `/docs`.
 Same profile/env config as the CLI.
+The API has **no authentication**, including `/docs` and `/openapi.json`. Keep the default `127.0.0.1:8001` binding on a trusted machine. Do not expose it publicly. `/ask` accepts up to 65,536 body bytes and 4,096 question characters. Errors return `{"code":"..."}`: `body_too_large` (413), `invalid_request` (400/422), `configuration_error` (400) or `ask_failed` (500).
+
+By default, request logs contain metadata, not questions or passages. Only set `RAGBOT_LOG_LEVEL=DEBUG` for local troubleshooting: it can print private questions, passages and answers.
+
 Code: [src/ragbot/api/server.py](src/ragbot/api/server.py).
 
 ### UI: browser chat
@@ -169,7 +173,7 @@ Lowest to highest priority, later layers override earlier ones (dicts are merged
 
 1. [config/default.yaml](config/default.yaml): the base for everything
 2. `config/profiles/<profile>.yaml`: chosen with `-p <name>` or `RAGBOT_PROFILE=<name>`
-3. `RAGBOT__SECTION__KEY` environment variables (also read from `.env`)
+3. `RAGBOT__SECTION__KEY` environment variables (also read from `.env` in the working directory only; exported values take precedence)
 4. Explicit overrides: CLI flags (`--chunk-size`, `-c`, `-k`, `-m`) or `RagApp.from_config(...)` arguments
 
 Unknown keys are rejected (typos fail loudly). The config folder is `./config` in the current directory, or set
