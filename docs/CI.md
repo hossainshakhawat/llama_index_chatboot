@@ -23,8 +23,7 @@ uvx ruff@0.14.10 check src tests
 
 # typecheck (3.11 and 3.12): mypy over src, configured in pyproject.toml, with the same dependencies as the tests.
 for py in 3.11 3.12; do
-  uv sync --locked --python "$py" --extra api --extra ollama --extra openai-like --extra hf-api
-  uv pip install mypy==2.5.0 types-PyYAML==6.0.12.20261230
+  uv sync --locked --python "$py" --group typecheck --extra api --extra ollama --extra openai-like --extra hf-api
   .venv/bin/python -m mypy
 done
 

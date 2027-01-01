@@ -27,6 +27,7 @@ api = ["fastapi", "uvicorn"]
 
 [dependency-groups]
 dev = ["pytest", "pytest-asyncio", "httpx"]
+typecheck = ["mypy==2.5.0", "types-PyYAML==6.0.12.20261230"]
 
 [project.scripts]
 ragbot = "ragbot.cli:app"

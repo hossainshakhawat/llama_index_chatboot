@@ -73,10 +73,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - name: Install locked dependencies and the type checker
-        run: |
-          uv sync --locked --python ${{ matrix.python }} --extra api --extra ollama --extra openai-like --extra hf-api
-          uv pip install mypy==2.5.0 types-PyYAML==6.0.12.20261230
+      - name: Install locked dependencies and the type checker (locked group)
+        run: uv sync --locked --python ${{ matrix.python }} --group typecheck --extra api --extra ollama --extra openai-like --extra hf-api
       - run: .venv/bin/python -m mypy
 
   build:
