@@ -4,7 +4,7 @@
 
 ## Reproduce locally
 
-Use Bash in a clean checkout with uv, Python 3, jq and tar. Installation and builds need network access. Start without `RAGBOT_*` overrides. Use a fresh `.venv`: copy mode avoids the NLTK hard-link failure during multi-chunk ingestion (QA QL-01); it doesn't repair a previous install.
+Use Bash in a clean checkout with uv, Python 3, jq and tar. Installation and builds need network access. Start without `RAGBOT_*` overrides. CI uses copy mode. To check hard-linked ingestion separately, sync a fresh environment with `UV_LINK_MODE=hardlink` and run `pytest tests/unit/test_install.py tests/unit/test_ingestion.py` with its interpreter.
 
 ```bash
 set -eo pipefail

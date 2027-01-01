@@ -12,7 +12,9 @@ from llama_index.core import Document
 from llama_index.core.base.embeddings.base import BaseEmbedding
 from llama_index.core.ingestion import DocstoreStrategy, IngestionPipeline
 from llama_index.core.node_parser import SentenceSplitter
+from llama_index.core.node_parser.text.utils import split_by_sentence_tokenizer_internal
 from llama_index.core.storage.docstore import SimpleDocumentStore
+from nltk.tokenize import PunktSentenceTokenizer
 
 from ragbot.config import ChunkingConfig, ConfigError, DataSourceConfig, Settings
 from ragbot.ingestion.sources import build_loader
@@ -164,9 +166,16 @@ class Ingestor:
 
         vector_store = self.backend.get_vector_store(collection)
         self.backend.register_signature(collection, sig)
+        # Use the same Punkt spans without loading the unrelated stopword corpus,
+        # which NLTK rejects on hard-linked installs.
+        punkt = PunktSentenceTokenizer()
+        splitter = SentenceSplitter(
+            chunk_size=chunking.chunk_size,
+            chunk_overlap=chunking.chunk_overlap,
+            chunking_tokenizer_fn=lambda text: split_by_sentence_tokenizer_internal(text, punkt),
+        )
         pipeline = IngestionPipeline(
-            transformations=[SentenceSplitter(chunk_size=chunking.chunk_size, chunk_overlap=chunking.chunk_overlap),
-                             self.embed_model],
+            transformations=[splitter, self.embed_model],
             vector_store=vector_store,
             docstore=docstore,
             docstore_strategy=DocstoreStrategy.UPSERTS,
