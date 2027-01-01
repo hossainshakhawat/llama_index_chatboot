@@ -21,10 +21,10 @@ done
 # lint: default rules only, no rewrites.
 uvx ruff@0.14.10 check src tests
 
-# build: warn about known copies (QL-15), but fail on build or archive errors.
+# build: fail on build errors and on copy-suffixed names such as "server 2.py" in either archive.
 uv build --python 3.12
-tar -tzf dist/*.tar.gz | awk '/ 2\.py$/ {print "::warning::sdist: " $0}'
-python3 -m zipfile -l dist/*.whl | awk '/ 2\.py / {print "::warning::wheel: " $0}'
+listing=$({ tar -tzf dist/*.tar.gz; python3 -m zipfile -l dist/*.whl; })
+if grep -E ' [0-9]+\.[A-Za-z]+( |$)' <<<"$listing"; then echo "stray copies in archive"; false; fi
 
 # secrets-scan: tracked snapshot, not history. Exclude lock hashes and the literal
 # environment variable name, not its value. Do not send candidates for verification.
@@ -46,7 +46,7 @@ sudo unshare -n -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
 
 ## Limits and follow-up
 
-- Coverage measures `ragbot` statements, with a 75% floor against a 76.89% baseline. The duplicate API test still runs twice. No live inference, local HF weights or UI tests: these need services or optional dependencies. No mypy gate until the five existing type errors are resolved (QL-17).
+- Coverage measures `ragbot` statements, with a 75% floor against a 76.89% baseline. No live inference, local HF weights or UI tests: these need services or optional dependencies. No mypy gate until the five existing type errors are resolved (QL-17).
 
 ## Require checks (owner)
 

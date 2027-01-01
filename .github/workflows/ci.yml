@@ -68,11 +68,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv build --python 3.12
-      - name: Report duplicate filenames without blocking packaging (QL-15)
+      - name: Fail on copy-suffixed filenames in the built archives
         shell: bash
         run: |
-          tar -tzf dist/*.tar.gz | awk '/ 2\.py$/ {print "::warning::sdist: " $0}'
-          python3 -m zipfile -l dist/*.whl | awk '/ 2\.py / {print "::warning::wheel: " $0}'
+          set -eo pipefail
+          listing=$({ tar -tzf dist/*.tar.gz; python3 -m zipfile -l dist/*.whl; })
+          if grep -E ' [0-9]+\.[A-Za-z]+( |$)' <<<"$listing"; then
+            echo "::error::file names ending in ' N.ext' (stray copies) are in the sdist or wheel"
+            exit 1
+          fi
 
   secrets-scan:
     runs-on: ubuntu-latest
